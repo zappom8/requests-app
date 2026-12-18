@@ -367,6 +367,14 @@ export default function LiveQueueList({
       return;
     }
     if (program === undefined) {
+      // A song with no saved link (e.g. just added to the database): ask
+      // forScore for the score of the same name. forScore matches titles
+      // case/diacritics-blind and does nothing if there isn't one, so this
+      // is safe; run scripts/link-forscore.ts to save proper links.
+      if (control.receivers.length > 0) {
+        await control.openScore({ title: songName, songName, artistName });
+        return;
+      }
       showForScoreNotice("No forScore score has been linked to this song yet.", false);
       return;
     }
