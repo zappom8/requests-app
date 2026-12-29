@@ -499,16 +499,11 @@ export default function RequestFlow({
                   Not now
                 </button>
                 <button
-                  onClick={() => {
-                    // Picks the matching tip button, or fills in the custom amount if there isn't one.
-                    const isPreset = tipPresetsCents.includes(busking.minCents);
-                    setTipOption(isPreset ? busking.minCents : "other");
-                    setOtherAmountDollars(isPreset ? "" : (busking.minCents / 100).toString());
-                    setShowBuskingPrompt(false);
-                  }}
+                  // Back to the usual tip section to pick an amount.
+                  onClick={() => setShowBuskingPrompt(false)}
                   className="flex-1 rounded-lg bg-tip px-3 py-2 text-sm font-medium text-background"
                 >
-                  Tip {formatDollars(busking.minCents)}
+                  Tip
                 </button>
               </div>
             </div>
