@@ -63,7 +63,7 @@ async function handlePaymentUpdated(event: PaymentUpdatedEvent) {
   if (payment.status === "COMPLETED" && request.paymentStatus !== "SUCCEEDED") {
     await prisma.request.update({
       where: { id: request.id },
-      data: { paymentStatus: "SUCCEEDED", tipAmountCents: Number(payment.amountMoney?.amount ?? request.tipAmountCents) },
+      data: { paymentStatus: "SUCCEEDED", awaitingTip: false, tipAmountCents: Number(payment.amountMoney?.amount ?? request.tipAmountCents) },
     });
     revalidatePath("/queue");
     await broadcastQueueChanged(request.songDatabaseId);

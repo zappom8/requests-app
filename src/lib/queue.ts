@@ -42,7 +42,7 @@ function isFillerName(name: string): boolean {
 // is allowed to expose differ.
 async function getGroupedQueue(songDatabaseId: string): Promise<GroupedRequest[]> {
   const requests = await prisma.request.findMany({
-    where: { songDatabaseId, status: "QUEUED" },
+    where: { songDatabaseId, status: "QUEUED", awaitingTip: false },
     select: {
       id: true,
       songId: true,

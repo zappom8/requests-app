@@ -6,6 +6,8 @@ import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { REQUEST_PAGE_TAG } from "@/lib/requestPageData";
 import { requirePerformer } from "@/lib/auth";
+import { broadcastQueueChanged } from "@/lib/supabase/server";
+import { getActiveSongDatabaseId } from "@/lib/settings";
 
 // Matches Supabase's "branding" bucket cap — checked here too so a bad
 // upload fails fast with a clear message instead of Supabase's own error.
@@ -76,6 +78,44 @@ export async function setCancelledArtists(formData: FormData): Promise<{ counts:
   revalidatePath("/request");
   revalidateTag(REQUEST_PAGE_TAG, { expire: 0 });
   return { counts };
+}
+
+// The Busking button on the Live Queue. Takes effect at once: the server
+// checks it on every request, and other open Live Queues are told.
+export async function setBuskingMode(on: boolean) {
+  const performer = await requirePerformer();
+  const buskingMode = on === true;
+  await prisma.settings.upsert({
+    where: { performerId: performer.id },
+    update: { buskingMode },
+    create: { performerId: performer.id, buskingMode },
+  });
+  revalidatePath("/dashboard/queue");
+  revalidatePath("/request");
+  revalidateTag(REQUEST_PAGE_TAG, { expire: 0 });
+  const activeSongDatabaseId = await getActiveSongDatabaseId(performer.id);
+  if (activeSongDatabaseId) await broadcastQueueChanged(activeSongDatabaseId);
+}
+
+// Minimum tip and pop-up wording for busking mode.
+export async function updateBuskingSettings(input: {
+  minCents: number;
+  message: string;
+}): Promise<{ success: true } | { success: false; error: string }> {
+  const performer = await requirePerformer();
+  if (!Number.isInteger(input.minCents) || input.minCents < 50 || input.minCents > 100_00) {
+    return { success: false, error: "Minimum tip must be between $0.50 and $100." };
+  }
+  const data = { buskingMinTipCents: input.minCents, buskingMessage: String(input.message).trim().slice(0, 200) || null };
+  await prisma.settings.upsert({
+    where: { performerId: performer.id },
+    update: data,
+    create: { performerId: performer.id, ...data },
+  });
+  revalidatePath("/dashboard/settings");
+  revalidatePath("/request");
+  revalidateTag(REQUEST_PAGE_TAG, { expire: 0 });
+  return { success: true };
 }
 
 export async function updateSettings(formData: FormData) {

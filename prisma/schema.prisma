@@ -346,6 +346,9 @@ model Request {
   squareFeeCents        Int?
   paymentStatus         PaymentStatus @default(NONE)
   refundedAmountCents   Int           @default(0)
+  // Made in busking mode and not paid yet: hidden from the queue, History and
+  // Statistics until the tip succeeds (confirmTipPayment clears it).
+  awaitingTip           Boolean       @default(false)
 
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
@@ -418,6 +421,11 @@ model Settings {
   cancelledArtists            String[]  @default([])
   // [{ minCents, message }] — see src/lib/tipThanks.ts. NULL = built-in defaults.
   tipThankYouTiers            Json?
+  // Busking mode: requests need a tip of at least buskingMinTipCents. Toggled
+  // on the Live Queue; see src/lib/busking.ts. NULL message = first preset.
+  buskingMode                 Boolean   @default(false)
+  buskingMinTipCents          Int       @default(200)
+  buskingMessage              String?
   // Public "share this calendar" links (webcal:// → https://) from iCloud
   // (or any RFC 5545) calendars — e.g. a general gigs calendar plus a
   // separate weekly-residency calendar. /gigs merges every URL here into

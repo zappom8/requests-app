@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { syncCurrentVenue } from "@/lib/venueSchedule";
 import { wakeLiveControl } from "@/lib/liveControlGate";
-import { getActiveSongDatabaseId, getCurrentVenueId } from "@/lib/settings";
-import { getCurrentPerformer } from "@/lib/auth";
+import { getSettings } from "@/lib/settings";
+import { DEFAULT_PERFORMER_SLUG, getCurrentPerformer } from "@/lib/auth";
 import { getAdminQueue } from "@/lib/queue";
 import { getBangerKeys } from "@/lib/bangers";
 import { bangerKey } from "@/lib/bangerKey";
@@ -22,9 +22,8 @@ export default async function LiveQueuePage() {
   await syncCurrentVenue(performer.id).catch(() => null);
   // Opening the Live Queue wakes the phone/laptop receivers for a few hours (see liveControlGate.ts).
   await wakeLiveControl(performer.id).catch(() => null);
-  const [activeSongDatabaseId, currentVenueId, venues, forScorePrograms, forScoreLinks, setlistDatabases, pairingMembers] = await Promise.all([
-    getActiveSongDatabaseId(performer.id),
-    getCurrentVenueId(performer.id),
+  const [settings, venues, forScorePrograms, forScoreLinks, setlistDatabases, pairingMembers] = await Promise.all([
+    getSettings(performer.id),
     prisma.venue.findMany({
       where: { performerId: performer.id },
       orderBy: { name: "asc" },
@@ -55,6 +54,9 @@ export default async function LiveQueuePage() {
       select: { groupId: true, songName: true, artistName: true },
     }),
   ]);
+
+  const activeSongDatabaseId = settings?.activeSongDatabaseId ?? null;
+  const currentVenueId = settings?.currentVenueId ?? null;
 
   // bangerKey(song) -> every other song that shares a pairing group with it.
   const songLinks: Record<string, { songName: string; artistName: string }[]> = {};
@@ -99,6 +101,9 @@ export default async function LiveQueuePage() {
         initialBangerKeys={bangerKeys}
         venues={venues}
         initialVenueId={currentVenueId}
+        // Tips only work for the default performer so far (see assertTipsEnabled).
+        buskingAvailable={performer.slug === DEFAULT_PERFORMER_SLUG}
+        initialBuskingMode={settings?.buskingMode ?? false}
         setlistDatabases={setlistDatabases}
         songLinks={songLinks}
         forScorePrograms={Object.fromEntries(

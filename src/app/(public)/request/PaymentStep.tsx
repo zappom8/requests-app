@@ -8,12 +8,15 @@ export default function PaymentStep({
   requestId,
   requesterName,
   amountCents,
+  awaitingTip,
   onSuccess,
   onBack,
 }: {
   requestId: string;
   requesterName: string;
   amountCents: number;
+  // Busking mode: the song only joins the queue once this is paid.
+  awaitingTip: boolean;
   onSuccess: () => void;
   onBack: () => void;
 }) {
@@ -175,7 +178,11 @@ export default function PaymentStep({
       </button>
       <div>
         <h2 className="text-xl font-semibold">Complete your tip</h2>
-        <p className="text-sm text-foreground-muted">Your request is already in the queue — this just moves it up.</p>
+        <p className="text-sm text-foreground-muted">
+          {awaitingTip
+            ? "Your song joins the queue as soon as your tip goes through."
+            : "Your request is already in the queue — this just moves it up."}
+        </p>
       </div>
 
       <div className="flex flex-col gap-4">

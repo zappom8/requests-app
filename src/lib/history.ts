@@ -40,6 +40,8 @@ export function buildHistoryWhere(filters: HistoryFilters, performerId: string):
     songDatabase: { performerId },
     isPairedAddition: false,
     isBangerAddition: false,
+    // Busking-mode requests whose tip was never paid never reached the queue.
+    awaitingTip: false,
     // Test requests (requester or billing name containing "test", any
     // case) are hidden too — same rule as Statistics' realRequestsOnly.
     // billingName is usually NULL (only set with a tip), and a bare NOT on

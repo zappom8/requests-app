@@ -52,7 +52,7 @@ function dowFilter(daysOfWeek: number[] | undefined) {
 // Also scoped to one performer's databases.
 function realRequestsOnly(performerId: string, venueId?: string) {
   const venue = venueId ? Prisma.sql`AND "venueId" = ${venueId}` : Prisma.sql``;
-  return Prisma.sql`${venue} AND "songDatabaseId" IN (SELECT "id" FROM "SongDatabase" WHERE "performerId" = ${performerId}) AND "isPairedAddition" = false AND "isBangerAddition" = false AND "requesterName" NOT ILIKE '%test%' AND COALESCE("billingName", '') NOT ILIKE '%test%' AND "requesterName" NOT ILIKE '%zappo%'`;
+  return Prisma.sql`${venue} AND "songDatabaseId" IN (SELECT "id" FROM "SongDatabase" WHERE "performerId" = ${performerId}) AND "isPairedAddition" = false AND "isBangerAddition" = false AND "awaitingTip" = false AND "requesterName" NOT ILIKE '%test%' AND COALESCE("billingName", '') NOT ILIKE '%test%' AND "requesterName" NOT ILIKE '%zappo%'`;
 }
 
 // A repeat: an earlier request for the same song, from the same person, in the
@@ -64,6 +64,7 @@ function realRequestsOnly(performerId: string, venueId?: string) {
 const repeatRequest = Prisma.sql`EXISTS (
   SELECT 1 FROM "Request" prev
   WHERE prev."id" <> "Request"."id"
+    AND prev."awaitingTip" = false
     AND "Request"."songId" IS NOT NULL
     AND prev."songId" = "Request"."songId"
     AND prev."requestedAt" < "Request"."requestedAt"

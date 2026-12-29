@@ -6,6 +6,8 @@ import ForScoreReceiverSettings from "./ForScoreReceiverSettings";
 import AbletonReceiverSettings from "./AbletonReceiverSettings";
 import TipThanksEditor from "./TipThanksEditor";
 import CancelledArtistsEditor from "./CancelledArtistsEditor";
+import BuskingEditor from "./BuskingEditor";
+import { DEFAULT_BUSKING_MIN_CENTS } from "@/lib/busking";
 import { prisma } from "@/lib/prisma";
 import { parseTipThanksTiers } from "@/lib/tipThanks";
 
@@ -61,6 +63,11 @@ export default async function SettingsPage() {
           <ImageUploadForm field="logoUrl" label="Logo" currentUrl={settings?.logoUrl ?? null} />
         </div>
       </div>
+
+      <BuskingEditor
+        initialMinCents={settings?.buskingMinTipCents ?? DEFAULT_BUSKING_MIN_CENTS}
+        initialMessage={settings?.buskingMessage ?? null}
+      />
 
       <CancelledArtistsEditor initial={cancelledArtists} counts={cancelledCounts} />
 

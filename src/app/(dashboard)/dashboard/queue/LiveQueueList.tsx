@@ -6,6 +6,7 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { markPlayed, deleteRequest, requeueRequests } from "@/actions/queue";
 import type { RecentlyPlayedItem } from "@/lib/queue";
 import { setCurrentVenue } from "@/actions/venues";
+import { setBuskingMode } from "@/actions/settings";
 import { bangerKey } from "@/lib/bangerKey";
 import { useMidiOutput } from "@/lib/useMidiOutput";
 import { useLiveControl } from "@/lib/liveControl/useLiveControl";
@@ -34,6 +35,8 @@ export default function LiveQueueList({
   initialBangerKeys,
   venues,
   initialVenueId,
+  buskingAvailable,
+  initialBuskingMode,
   forScorePrograms,
   forScoreLinks,
   setlistDatabases,
@@ -48,6 +51,8 @@ export default function LiveQueueList({
   initialBangerKeys: string[];
   venues: Venue[];
   initialVenueId: string | null;
+  buskingAvailable: boolean;
+  initialBuskingMode: boolean;
   // bangerKey(songName, artistName) -> the MIDI Program Change whose
   // forScore "Open" command opens that song's chart (channel 1).
   forScorePrograms: Record<string, number>;
@@ -66,6 +71,29 @@ export default function LiveQueueList({
   const [bangerKeys, setBangerKeysState] = useState(new Set(initialBangerKeys));
   const [bangerMode] = useState(false); // the old queue-filter Banger Mode has no trigger now: bangers are a Setlist sub-list
   const [currentVenueId, setCurrentVenueIdState] = useState(initialVenueId);
+  // Busking mode: requests need a tip. While a change is being saved, refetches
+  // (which may still carry the old value) leave the button alone.
+  const [buskingMode, setBuskingModeState] = useState(initialBuskingMode);
+  const [buskingSaving, setBuskingSaving] = useState(false);
+  const buskingSavingRef = useRef(false);
+  async function toggleBuskingMode() {
+    if (buskingSavingRef.current) return;
+    const next = !buskingMode;
+    buskingSavingRef.current = true;
+    setBuskingSaving(true);
+    setBuskingModeState(next);
+    // Drops any refetch already in flight, which would carry the old value.
+    refetchSeq.current++;
+    try {
+      await setBuskingMode(next);
+    } catch {
+      setBuskingModeState(!next);
+      showForScoreNotice("Couldn't change busking mode — try again", false);
+    } finally {
+      buskingSavingRef.current = false;
+      setBuskingSaving(false);
+    }
+  }
   const [pendingActionId, setPendingActionIdState] = useState<string | null>(null);
   const [selectedIndex, setSelectedIndexState] = useState(0);
   const [forScoreNotice, setForScoreNotice] = useState<{ text: string; ok: boolean } | null>(null);
@@ -210,6 +238,7 @@ export default function LiveQueueList({
           applyServerQueue(data.queue ?? []);
           setBangerKeys(new Set(data.bangerKeys ?? []));
           setCurrentVenueId(data.currentVenueId ?? null);
+          if (!buskingSavingRef.current) setBuskingModeState(data.buskingMode ?? false);
           setRecentlyPlayed(data.recentlyPlayed ?? []);
         }
       } catch {
@@ -508,7 +537,7 @@ export default function LiveQueueList({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="flex items-center gap-3">
           <h1 className="text-xl font-semibold">Live Queue</h1>
           <div className="flex rounded-lg border border-border p-0.5 text-xs font-medium">
@@ -527,7 +556,7 @@ export default function LiveQueueList({
             ))}
           </div>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {liveControl.notice && !forScoreNotice && (
             <span
               className={`text-xs font-medium ${
@@ -569,6 +598,22 @@ export default function LiveQueueList({
                 ))}
               </select>
             </label>
+          )}
+          {buskingAvailable && (
+            <button
+              type="button"
+              aria-pressed={buskingMode}
+              disabled={buskingSaving}
+              onClick={() => void toggleBuskingMode()}
+              title="Busking mode: requests need a tip (minimum and wording are in Settings)"
+              className={`whitespace-nowrap rounded-lg border px-2 py-1 text-xs font-medium ${
+                buskingMode
+                  ? "border-tip bg-tip text-background"
+                  : "border-border text-foreground-muted hover:text-foreground"
+              }`}
+            >
+              🎸 Busking {buskingMode ? "ON" : "off"}
+            </button>
           )}
           <label className="flex items-center gap-1.5 text-xs text-foreground-muted">
             Venue

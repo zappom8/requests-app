@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { getDefaultPerformer } from "@/lib/auth";
 import RequestFlow from "./RequestFlow";
 import { getCachedRequestPageData } from "@/lib/requestPageData";
+import { getBuskingRules } from "@/lib/busking";
 import { parseTipThanksTiers } from "@/lib/tipThanks";
 
 // Must always reflect the current active database and its current songs —
@@ -59,6 +60,7 @@ export default async function RequestPage() {
       tipPresetsCents={settings?.defaultTipAmountsCents ?? [500, 1000, 2000]}
       recentlyPlayed={recentlyPlayed}
       recentlyPlayedPromptEnabled={!settings?.disableRecentlyPlayedPrompt}
+      initialBusking={getBuskingRules(settings)}
       tipThankYouTiers={parseTipThanksTiers(settings?.tipThankYouTiers)}
     />
   );

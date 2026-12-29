@@ -46,7 +46,7 @@ export async function activateBangerMode(songDatabaseId: string, venueId: string
   const [bangers, catalogSongs, queuedRequests] = await Promise.all([
     prisma.bangerSong.findMany({ where: { venueId } }),
     prisma.song.findMany({ where: { songDatabaseId } }),
-    prisma.request.findMany({ where: { songDatabaseId, status: "QUEUED" }, select: { songId: true } }),
+    prisma.request.findMany({ where: { songDatabaseId, status: "QUEUED", awaitingTip: false }, select: { songId: true } }),
   ]);
   if (bangers.length === 0) return;
   const cancelled = await getCancelledArtists(performer.id);

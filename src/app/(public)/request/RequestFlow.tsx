@@ -7,6 +7,7 @@ import { logSearch } from "@/actions/search-log";
 import type { SongResult } from "@/lib/search";
 import PaymentStep from "./PaymentStep";
 import PromoLinks from "../PromoLinks";
+import { formatDollars, type BuskingRules } from "@/lib/busking";
 import { pickTipThanks, type TipThanksTier } from "@/lib/tipThanks";
 
 // The requester's name is remembered on their own device for 3 hours from
@@ -64,6 +65,8 @@ type Props = {
   recentlyPlayed: Record<string, string>;
   recentlyPlayedPromptEnabled: boolean;
   tipThankYouTiers: TipThanksTier[];
+  // Busking mode rules, or null when it's off.
+  initialBusking: BuskingRules | null;
 };
 
 type Step = "browse" | "details" | "payment" | "confirmation";
@@ -79,8 +82,18 @@ export default function RequestFlow({
   recentlyPlayed,
   recentlyPlayedPromptEnabled,
   tipThankYouTiers,
+  initialBusking,
 }: Props) {
-  const tipPresets = tipPresetsCents.map((cents) => ({ cents, label: `$${(cents / 100).toFixed(0)}` }));
+  // From the page load, then corrected by the server if a request is refused
+  // (the page may have been open since before busking mode was turned on).
+  const [busking, setBusking] = useState(initialBusking);
+  const [showBuskingPrompt, setShowBuskingPrompt] = useState(false);
+  // In busking mode the minimum is always the first button.
+  const tipPresets = (
+    busking
+      ? [busking.minCents, ...tipPresetsCents.filter((cents) => cents > busking.minCents)]
+      : tipPresetsCents
+  ).map((cents) => ({ cents, label: formatDollars(cents) }));
   const [step, setStep] = useState<Step>("browse");
   const [browseMode, setBrowseMode] = useState<BrowseMode>("songs");
   const [searchQuery, setSearchQuery] = useState("");
@@ -100,6 +113,7 @@ export default function RequestFlow({
   const [error, setError] = useState<string | null>(null);
 
   const [createdRequestId, setCreatedRequestId] = useState<string | null>(null);
+  const [createdAwaitingTip, setCreatedAwaitingTip] = useState(false);
   const [recentlyPlayedPrompt, setRecentlyPlayedPrompt] = useState<SongResult | null>(null);
 
   const tipAmountCents = useMemo(() => {
@@ -246,6 +260,16 @@ export default function RequestFlow({
     window.scrollTo(0, browseScrollRef.current);
   }, [step]);
 
+  // Busking mode turned the request down: show its pop-up rather than an error line.
+  function refuse(result: { error: string; busking?: BuskingRules }) {
+    if (result.busking) {
+      setBusking(result.busking);
+      setShowBuskingPrompt(true);
+    } else {
+      setError(result.error);
+    }
+  }
+
   async function handleContinue() {
     if (!selectedSong) return;
     if (!requesterName.trim()) {
@@ -272,7 +296,7 @@ export default function RequestFlow({
           deviceId: getDeviceId(),
         });
         if (!result.success) {
-          setError(result.error);
+          refuse(result);
           return;
         }
         saveName(requesterName.trim());
@@ -287,6 +311,10 @@ export default function RequestFlow({
       // Square payment, so changing the amount just re-enters the payment
       // step with the new amount — no server round-trip needed.
       if (createdRequestId) {
+        if (createdAwaitingTip && busking && tipAmountCents < busking.minCents) {
+          setShowBuskingPrompt(true);
+          return;
+        }
         setStep("payment");
         return;
       }
@@ -303,11 +331,12 @@ export default function RequestFlow({
         tipAmountCents,
       });
       if (!result.success) {
-        setError(result.error);
+        refuse(result);
         return;
       }
       saveName(requesterName.trim());
       setCreatedRequestId(result.id);
+      setCreatedAwaitingTip(result.awaitingTip);
       setStep("payment");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong. Please try again.");
@@ -356,6 +385,7 @@ export default function RequestFlow({
         requestId={createdRequestId}
         requesterName={requesterName}
         amountCents={tipAmountCents}
+        awaitingTip={createdAwaitingTip}
         onSuccess={() => {
           setTipPaid(true);
           setStep("confirmation");
@@ -408,6 +438,11 @@ export default function RequestFlow({
           <div>
             <p className="font-medium text-tip">Leave Lochie a tip</p>
             <p className="text-xs text-foreground-muted mt-1">
+              {busking && (
+                <span className="font-medium text-foreground">
+                  Busking mode: requests need a tip of at least {formatDollars(busking.minCents)}.{" "}
+                </span>
+              )}
               Tipped requests move further toward the front of the queue. The bigger the tip, the higher your
               request moves.
             </p>
@@ -451,6 +486,43 @@ export default function RequestFlow({
           />
         </div>
 
+        {showBuskingPrompt && busking && (
+          <div
+            className="fixed inset-0 z-30 flex items-center justify-center bg-background/70 p-4"
+            onClick={() => setShowBuskingPrompt(false)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="busking-message"
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-sm rounded-lg border border-border bg-surface p-4 shadow-lg"
+            >
+              <p id="busking-message" className="text-base font-medium">
+                {busking.message}
+              </p>
+              <div className="flex gap-2 mt-4">
+                <button
+                  onClick={() => setShowBuskingPrompt(false)}
+                  className="flex-1 rounded-lg border border-border px-3 py-2 text-sm font-medium hover:border-accent"
+                >
+                  Not now
+                </button>
+                <button
+                  onClick={() => {
+                    setTipOption(busking.minCents);
+                    setOtherAmountDollars("");
+                    setShowBuskingPrompt(false);
+                  }}
+                  className="flex-1 rounded-lg bg-tip px-3 py-2 text-sm font-medium text-background"
+                >
+                  Tip {formatDollars(busking.minCents)}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {error && <p className="text-sm text-danger">{error}</p>}
 
         <button
@@ -474,6 +546,12 @@ export default function RequestFlow({
         <h1 className="text-2xl font-semibold">Request a Song</h1>
         <PromoLinks showBooking={false} />
       </div>
+
+      {busking && (
+        <p className="rounded-lg border border-tip px-3 py-2 text-sm">
+          🎸 Busking mode: requests from {formatDollars(busking.minCents)}
+        </p>
+      )}
 
       {recentlyPlayedPrompt && (
         <div

@@ -18,6 +18,9 @@ export const getCachedRequestPageData = unstable_cache(
         defaultTipAmountsCents: true,
         disableRecentlyPlayedPrompt: true,
         tipThankYouTiers: true,
+        buskingMode: true,
+        buskingMinTipCents: true,
+        buskingMessage: true,
       },
     });
     const activeSongDatabaseId = settings?.activeSongDatabaseId ?? null;
