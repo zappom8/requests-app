@@ -88,12 +88,7 @@ export default function RequestFlow({
   // (the page may have been open since before busking mode was turned on).
   const [busking, setBusking] = useState(initialBusking);
   const [showBuskingPrompt, setShowBuskingPrompt] = useState(false);
-  // In busking mode the minimum is always the first button.
-  const tipPresets = (
-    busking
-      ? [busking.minCents, ...tipPresetsCents.filter((cents) => cents > busking.minCents)]
-      : tipPresetsCents
-  ).map((cents) => ({ cents, label: formatDollars(cents) }));
+  const tipPresets = tipPresetsCents.map((cents) => ({ cents, label: formatDollars(cents) }));
   const [step, setStep] = useState<Step>("browse");
   const [browseMode, setBrowseMode] = useState<BrowseMode>("songs");
   const [searchQuery, setSearchQuery] = useState("");
@@ -438,11 +433,6 @@ export default function RequestFlow({
           <div>
             <p className="font-medium text-tip">Leave Lochie a tip</p>
             <p className="text-xs text-foreground-muted mt-1">
-              {busking && (
-                <span className="font-medium text-foreground">
-                  Busking mode: requests need a tip of at least {formatDollars(busking.minCents)}.{" "}
-                </span>
-              )}
               Tipped requests move further toward the front of the queue. The bigger the tip, the higher your
               request moves.
             </p>
@@ -510,8 +500,10 @@ export default function RequestFlow({
                 </button>
                 <button
                   onClick={() => {
-                    setTipOption(busking.minCents);
-                    setOtherAmountDollars("");
+                    // Picks the matching tip button, or fills in the custom amount if there isn't one.
+                    const isPreset = tipPresetsCents.includes(busking.minCents);
+                    setTipOption(isPreset ? busking.minCents : "other");
+                    setOtherAmountDollars(isPreset ? "" : (busking.minCents / 100).toString());
                     setShowBuskingPrompt(false);
                   }}
                   className="flex-1 rounded-lg bg-tip px-3 py-2 text-sm font-medium text-background"
@@ -546,12 +538,6 @@ export default function RequestFlow({
         <h1 className="text-2xl font-semibold">Request a Song</h1>
         <PromoLinks showBooking={false} />
       </div>
-
-      {busking && (
-        <p className="rounded-lg border border-tip px-3 py-2 text-sm">
-          🎸 Busking mode: requests from {formatDollars(busking.minCents)}
-        </p>
-      )}
 
       {recentlyPlayedPrompt && (
         <div
