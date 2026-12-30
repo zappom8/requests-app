@@ -20,9 +20,12 @@ def u(x):
     if isinstance(x, list): return [u(v) for v in x]
     return "" if isinstance(x, bytes) else x
 
-setlist, files = u(d["$top"]["setlist"]), u(d["$top"]["files"])
+setlist = u(d["$top"]["setlist"])
+# An export made without the PDFs has no "files" section (so no composers).
+files = u(d["$top"]["files"]) if "files" in d["$top"] else []
 out = []
-for s, f in zip(setlist, files):
+for i, s in enumerate(setlist):
+    f = files[i] if i < len(files) else {}
     composer = next((v for k, v in f.items() if k.endswith("|composer")), "")
     out.append({"title": s["Title"], "composer": composer, "filename": s.get("FilePath"), "identifier": s.get("Identifier")})
 json.dump(out, sys.stdout, indent=1, ensure_ascii=False)
